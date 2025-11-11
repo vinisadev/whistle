@@ -41,7 +41,7 @@ function StatusIndicator({ status }: { status: ServiceStatus | 'operational' | '
 
 function ServiceCard({ service }: { service: Service }) {
   return (
-    <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 hover:shadow-lg transition-shadow">
+    <Link href={`/status/${service.id}`} className="block rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 hover:shadow-lg transition-shadow">
       <div className="flex items-start justify-between mb-4">
         <h3 className="text-lg font-semibold text-black dark:text-zinc-50">{service.name}</h3>
         <StatusIndicator status={service.status} />
@@ -67,7 +67,7 @@ function ServiceCard({ service }: { service: Service }) {
           </span>
         </div>
       </div>
-    </div>
+    </Link>
   );
 }
 
@@ -180,7 +180,12 @@ export default function StatusPage() {
 
         {/* Services Grid */}
         <div>
-          <h2 className="text-2xl font-bold text-black dark:text-zinc-50 mb-6">Services</h2>
+          <div className="mb-6">
+            <h2 className="text-2xl font-bold text-black dark:text-zinc-50 mb-2">Services</h2>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Click on any service card to view detailed status information, uptime history, and incident reports.
+            </p>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {status.services.map((service) => (
               <ServiceCard key={service.id} service={service} />

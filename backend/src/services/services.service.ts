@@ -243,5 +243,29 @@ export class ServicesService {
       updatedAt: new Date().toISOString(),
     };
   }
+
+  async getRecentChecks(serviceId: string) {
+    return this.prisma.statusCheck.findMany({
+      where: { serviceId },
+      orderBy: { checkedAt: 'desc' },
+      take: 250,
+    });
+  }
+
+  async getIncidents(serviceId: string) {
+    return this.prisma.incident.findMany({
+      where: { serviceId },
+      orderBy: { startedAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  async getMaintenanceWindows(serviceId: string) {
+    return this.prisma.maintenanceWindow.findMany({
+      where: { serviceId },
+      orderBy: { startsAt: 'desc' },
+      take: 100,
+    });
+  }
 }
 

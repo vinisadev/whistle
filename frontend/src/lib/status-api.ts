@@ -25,3 +25,43 @@ export async function getStatus(): Promise<StatusResponse> {
   return response.json();
 }
 
+export async function getServiceById(id: string) {
+  const response = await fetch(`${API_BASE_URL}/services/${id}`);
+  if (!response.ok) {
+    throw new Error('Failed to fetch service');
+  }
+  return response.json();
+}
+
+export async function getServiceChecks(id: string) {
+  const response = await fetch(`${API_BASE_URL}/services/${id}/checks`);
+  if (!response.ok) {
+    throw new Error('Failed to fetch service checks');
+  }
+  return response.json();
+}
+
+export async function getServiceIncidents(id: string) {
+  const response = await fetch(`${API_BASE_URL}/services/${id}/incidents`);
+  if (!response.ok) {
+    throw new Error('Failed to fetch incidents');
+  }
+  return response.json();
+}
+
+export async function getServiceMaintenance(id: string) {
+  const response = await fetch(`${API_BASE_URL}/services/${id}/maintenance`);
+  if (!response.ok) {
+    throw new Error('Failed to fetch maintenance windows');
+  }
+  return response.json();
+}
+
+export async function getServiceStatus(id: string) {
+  const response = await fetch(`${API_BASE_URL}/services/${id}/status`);
+  if (!response.ok) {
+    throw new Error('Failed to fetch service status');
+  }
+  return response.json();
+}
+

@@ -51,6 +51,27 @@ export class ServicesController {
     return this.servicesService.findOne(id);
   }
 
+  @Get(':id/checks')
+  @ApiOperation({ summary: 'Get recent status checks for a service (public)' })
+  @ApiResponse({ status: 200, description: 'Recent status checks' })
+  getChecks(@Param('id') id: string) {
+    return this.servicesService.getRecentChecks(id);
+  }
+
+  @Get(':id/incidents')
+  @ApiOperation({ summary: 'Get incidents for a service (public)' })
+  @ApiResponse({ status: 200, description: 'Incidents list' })
+  getIncidents(@Param('id') id: string) {
+    return this.servicesService.getIncidents(id);
+  }
+
+  @Get(':id/maintenance')
+  @ApiOperation({ summary: 'Get maintenance windows for a service (public)' })
+  @ApiResponse({ status: 200, description: 'Maintenance windows list' })
+  getMaintenance(@Param('id') id: string) {
+    return this.servicesService.getMaintenanceWindows(id);
+  }
+
   @Post(':id/check')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
