@@ -65,3 +65,25 @@ export async function getServiceStatus(id: string) {
   return response.json();
 }
 
+export interface Incident {
+  id: string;
+  serviceId: string;
+  title: string;
+  description?: string;
+  status: string;
+  startedAt: string;
+  resolvedAt?: string;
+  service?: {
+    id: string;
+    name: string;
+  };
+}
+
+export async function getAllIncidents(): Promise<Incident[]> {
+  const response = await fetch(`${API_BASE_URL}/services/incidents`);
+  if (!response.ok) {
+    throw new Error('Failed to fetch incidents');
+  }
+  return response.json();
+}
+

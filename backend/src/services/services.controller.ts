@@ -43,6 +43,13 @@ export class ServicesController {
     return this.servicesService.getAllServicesStatus();
   }
 
+  @Get('incidents')
+  @ApiOperation({ summary: 'Get all incidents across all services (public)' })
+  @ApiResponse({ status: 200, description: 'All incidents list' })
+  getAllIncidents() {
+    return this.servicesService.getAllIncidents();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get a service by ID' })
   @ApiResponse({ status: 200, description: 'Service details' })

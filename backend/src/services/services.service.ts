@@ -253,15 +253,30 @@ export class ServicesService {
   }
 
   async getIncidents(serviceId: string) {
-    return this.prisma.incident.findMany({
+    return (this.prisma as any).incident.findMany({
       where: { serviceId },
       orderBy: { startedAt: 'desc' },
       take: 100,
     });
   }
 
+  async getAllIncidents() {
+    return (this.prisma as any).incident.findMany({
+      include: {
+        service: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: { startedAt: 'desc' },
+      take: 100,
+    });
+  }
+
   async getMaintenanceWindows(serviceId: string) {
-    return this.prisma.maintenanceWindow.findMany({
+    return (this.prisma as any).maintenanceWindow.findMany({
       where: { serviceId },
       orderBy: { startsAt: 'desc' },
       take: 100,

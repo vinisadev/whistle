@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getStatus, type StatusResponse, type ServiceStatus, type Service } from '@/lib/status-api';
+import { getStatus, getAllIncidents, type StatusResponse, type ServiceStatus, type Service, type Incident } from '@/lib/status-api';
 import { useAuth } from '@/contexts/auth-context';
 import Link from 'next/link';
 
@@ -71,17 +71,110 @@ function ServiceCard({ service }: { service: Service }) {
   );
 }
 
+function IncidentTimeline({ incidents }: { incidents: Incident[] }) {
+  const getDateKey = (date: Date) => date.toISOString().split('T')[0];
+
+  // Group incidents by date (yyyy-mm-dd)
+  const incidentsByDate = new Map<string, Incident[]>();
+  incidents.forEach((incident) => {
+    const dateKey = getDateKey(new Date(incident.startedAt));
+    if (!incidentsByDate.has(dateKey)) {
+      incidentsByDate.set(dateKey, []);
+    }
+    incidentsByDate.get(dateKey)!.push(incident);
+  });
+
+  // Sort dates descending (most recent first)
+  const sortedDates = Array.from(incidentsByDate.keys()).sort(
+    (a, b) => new Date(b).getTime() - new Date(a).getTime(),
+  );
+
+  const formatDate = (date: Date) =>
+    date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+
+  const formatTime = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    });
+  };
+
+  if (sortedDates.length === 0) {
+    return <p className="text-sm text-zinc-600 dark:text-zinc-400">No incidents reported.</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      {sortedDates.map((dateKey, index) => {
+        const date = new Date(dateKey);
+        const dayIncidents = incidentsByDate.get(dateKey)!;
+        return (
+          <div key={dateKey}>
+            <h3 className="text-lg font-semibold text-black dark:text-zinc-50 mb-3">
+              {formatDate(date)}
+            </h3>
+            <div className="space-y-4 mb-4">
+              {dayIncidents.map((incident) => (
+                <Link
+                  key={incident.id}
+                  href={`/status/${incident.serviceId}`}
+                  className="block hover:opacity-80 transition-opacity cursor-pointer"
+                >
+                  <div className="mb-2">
+                    <h4 className="text-base font-semibold text-amber-600 dark:text-amber-400 mb-1">
+                      {incident.title}
+                    </h4>
+                    {incident.status && (
+                      <p className="text-sm font-bold text-black dark:text-zinc-50 mb-1">
+                        {incident.status.charAt(0).toUpperCase() + incident.status.slice(1)}
+                      </p>
+                    )}
+                    {incident.description && (
+                      <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-1">
+                        - {incident.description}
+                      </p>
+                    )}
+                    <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">
+                      {formatTime(incident.startedAt)}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+            {index < sortedDates.length - 1 && (
+              <div className="border-t border-zinc-200 dark:border-zinc-800 mt-4" />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function StatusPage() {
   const [status, setStatus] = useState<StatusResponse | null>(null);
+  const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { isAuthenticated } = useAuth();
 
   useEffect(() => {
-    const fetchStatus = async () => {
+    const fetchData = async () => {
       try {
-        const data = await getStatus();
-        setStatus(data);
+        const [statusData, incidentsData] = await Promise.all([
+          getStatus(),
+          getAllIncidents(),
+        ]);
+        setStatus(statusData);
+        setIncidents(incidentsData);
         setError(null);
       } catch (err) {
         setError('Failed to load status information');
@@ -91,9 +184,9 @@ export default function StatusPage() {
       }
     };
 
-    fetchStatus();
+    fetchData();
     // Refresh every 30 seconds
-    const interval = setInterval(fetchStatus, 30000);
+    const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
   }, []);
 
@@ -179,7 +272,7 @@ export default function StatusPage() {
         </div>
 
         {/* Services Grid */}
-        <div>
+        <div className="mb-12">
           <div className="mb-6">
             <h2 className="text-2xl font-bold text-black dark:text-zinc-50 mb-2">Services</h2>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -190,6 +283,16 @@ export default function StatusPage() {
             {status.services.map((service) => (
               <ServiceCard key={service.id} service={service} />
             ))}
+          </div>
+        </div>
+
+        {/* Past Incidents Timeline */}
+        <div className="mb-12">
+          <div className="mb-6">
+            <h2 className="text-2xl font-bold text-black dark:text-zinc-50 mb-2">Past Incidents</h2>
+          </div>
+          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6">
+            <IncidentTimeline incidents={incidents} />
           </div>
         </div>
 
