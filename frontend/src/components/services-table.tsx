@@ -3,6 +3,7 @@
 import { useState, useEffect, forwardRef, useImperativeHandle, useCallback } from 'react';
 import { apiClient } from '@/lib/api';
 import type { ServiceStatus } from '@/lib/status-api';
+import CreateIncidentModal from './create-incident-modal';
 
 interface Service {
   id: string;
@@ -63,6 +64,7 @@ const ServicesTable = forwardRef<ServicesTableRef>((props, ref) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState<Record<string, boolean>>({});
+  const [incidentModal, setIncidentModal] = useState<{ isOpen: boolean; serviceId: string; serviceName: string } | null>(null);
 
   const fetchData = useCallback(async (showLoading = false) => {
     try {
@@ -211,7 +213,7 @@ const ServicesTable = forwardRef<ServicesTableRef>((props, ref) => {
                       ? new Date(status.lastChecked).toLocaleString()
                       : 'Never'}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
+                  <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium space-x-2">
                     <button
                       onClick={() => handleCheck(service.id)}
                       disabled={checking[service.id]}
@@ -224,6 +226,13 @@ const ServicesTable = forwardRef<ServicesTableRef>((props, ref) => {
                         '↻'
                       )}
                     </button>
+                    <button
+                      onClick={() => setIncidentModal({ isOpen: true, serviceId: service.id, serviceName: service.name })}
+                      className="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300"
+                      title="Create incident"
+                    >
+                      ⚠️
+                    </button>
                   </td>
                 </tr>
               );
@@ -231,6 +240,19 @@ const ServicesTable = forwardRef<ServicesTableRef>((props, ref) => {
           </tbody>
         </table>
       </div>
+
+      {incidentModal && (
+        <CreateIncidentModal
+          isOpen={incidentModal.isOpen}
+          onClose={() => setIncidentModal(null)}
+          onSuccess={() => {
+            setIncidentModal(null);
+            fetchData();
+          }}
+          serviceId={incidentModal.serviceId}
+          serviceName={incidentModal.serviceName}
+        />
+      )}
     </div>
   );
 });

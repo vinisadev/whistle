@@ -278,6 +278,44 @@ class ApiClient {
       body: JSON.stringify({ message }),
     });
   }
+
+  // Incidents API
+  async getAllIncidents(): Promise<any[]> {
+    return this.request<any[]>('/services/incidents');
+  }
+
+  async getIncident(incidentId: string): Promise<any> {
+    return this.request<any>(`/services/incidents/${incidentId}`);
+  }
+
+  async createIncident(serviceId: string, data: {
+    title: string;
+    description?: string;
+    status?: string;
+  }): Promise<any> {
+    return this.request(`/services/${serviceId}/incidents`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateIncident(incidentId: string, data: {
+    title?: string;
+    description?: string;
+    status?: string;
+  }): Promise<any> {
+    return this.request(`/services/incidents/${incidentId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async addIncidentUpdate(incidentId: string, message: string): Promise<any> {
+    return this.request(`/services/incidents/${incidentId}/updates`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    });
+  }
 }
 
 export const apiClient = new ApiClient(API_BASE_URL);

@@ -77,6 +77,11 @@ export interface Incident {
     id: string;
     name: string;
   };
+  updates?: Array<{
+    id: string;
+    message: string;
+    createdAt: string;
+  }>;
 }
 
 export async function getAllIncidents(): Promise<Incident[]> {

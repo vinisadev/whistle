@@ -45,7 +45,7 @@ export class SettingsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update Twilio settings' })
-  async updateTwilio(@Body() body: { twilioAccountSid?: string | null; twilioEncryptedAuthToken?: string | null; twilioFromNumber?: string | null; callThresholdMinutes?: number }) {
+  async updateTwilio(@Body() body: { twilioAccountSid?: string | null; twilioEncryptedAuthToken?: string | null; twilioFromNumber?: string | null; callThresholdMinutes?: number; incidentThresholdMinutes?: number }) {
     return this.settingsService.updateTwilioSettings(body);
   }
 

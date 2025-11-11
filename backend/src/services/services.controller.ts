@@ -15,6 +15,9 @@ import { UpdateServiceDto } from './dto/update-service.dto';
 import { CreateMaintenanceWindowDto } from './dto/create-maintenance-window.dto';
 import { UpdateMaintenanceWindowDto } from './dto/update-maintenance-window.dto';
 import { AddMaintenanceUpdateDto } from './dto/add-maintenance-update.dto';
+import { CreateIncidentDto } from './dto/create-incident.dto';
+import { UpdateIncidentDto } from './dto/update-incident.dto';
+import { AddIncidentUpdateDto } from './dto/add-incident-update.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @ApiTags('services')
@@ -51,6 +54,14 @@ export class ServicesController {
   @ApiResponse({ status: 200, description: 'All incidents list' })
   getAllIncidents() {
     return this.servicesService.getAllIncidents();
+  }
+
+  @Get('incidents/:incidentId')
+  @ApiOperation({ summary: 'Get an incident by ID (public)' })
+  @ApiResponse({ status: 200, description: 'Incident details' })
+  @ApiResponse({ status: 404, description: 'Incident not found' })
+  getIncident(@Param('incidentId') incidentId: string) {
+    return this.servicesService.getIncident(incidentId);
   }
 
   @Get('maintenance')
@@ -171,6 +182,39 @@ export class ServicesController {
   @ApiResponse({ status: 404, description: 'Maintenance window not found' })
   addMaintenanceUpdate(@Param('windowId') windowId: string, @Body() dto: AddMaintenanceUpdateDto) {
     return this.servicesService.addMaintenanceUpdate(windowId, dto);
+  }
+
+  @Patch('incidents/:incidentId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update an incident' })
+  @ApiResponse({ status: 200, description: 'Incident updated successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Incident not found' })
+  updateIncident(@Param('incidentId') incidentId: string, @Body() dto: UpdateIncidentDto) {
+    return this.servicesService.updateIncident(incidentId, dto);
+  }
+
+  @Post('incidents/:incidentId/updates')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Add an update to an incident' })
+  @ApiResponse({ status: 201, description: 'Update added successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Incident not found' })
+  addIncidentUpdate(@Param('incidentId') incidentId: string, @Body() dto: AddIncidentUpdateDto) {
+    return this.servicesService.addIncidentUpdate(incidentId, dto);
+  }
+
+  @Post(':id/incidents')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create an incident for a service' })
+  @ApiResponse({ status: 201, description: 'Incident created successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Service not found' })
+  createIncident(@Param('id') id: string, @Body() dto: CreateIncidentDto) {
+    return this.servicesService.createIncident(id, dto);
   }
 }
 

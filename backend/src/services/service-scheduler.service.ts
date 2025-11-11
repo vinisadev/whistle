@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
+import { WebhookService } from './webhook.service';
 
 @Injectable()
 export class ServiceSchedulerService {
@@ -13,6 +14,7 @@ export class ServiceSchedulerService {
   constructor(
     private prisma: PrismaService,
     private httpService: HttpService,
+    private webhookService: WebhookService,
   ) {}
 
   // Run every minute to check which services need to be checked
@@ -126,7 +128,7 @@ export class ServiceSchedulerService {
         }
 
         // Save status check
-        await this.prisma.statusCheck.create({
+        const statusCheck = await this.prisma.statusCheck.create({
           data: {
             serviceId: service.id,
             status,
@@ -135,6 +137,11 @@ export class ServiceSchedulerService {
             errorMessage,
           },
         });
+
+        // Check if we need to create an incident
+        if (status === 'down') {
+          await this.checkAndCreateIncident(service, statusCheck);
+        }
 
         this.logger.debug(
           `Service ${service.name} (${service.id}): ${status} - ${responseTime}ms`,
@@ -157,7 +164,7 @@ export class ServiceSchedulerService {
         status = 'down';
       }
 
-      await this.prisma.statusCheck.create({
+      const statusCheck = await this.prisma.statusCheck.create({
         data: {
           serviceId: service.id,
           status,
@@ -167,9 +174,103 @@ export class ServiceSchedulerService {
         },
       });
 
+      // Check if we need to create an incident
+      if (status === 'down') {
+        await this.checkAndCreateIncident(service, statusCheck);
+      }
+
       this.logger.warn(
         `Service ${service.name} (${service.id}): ${status} - ${errorMessage}`,
       );
+    }
+  }
+
+  private async checkAndCreateIncident(service: any, currentCheck: any): Promise<void> {
+    try {
+      // Get incident threshold from global settings
+      const settings = await (this.prisma as any).globalSetting.findUnique({
+        where: { id: 'global' },
+        select: { incidentThresholdMinutes: true },
+      });
+
+      const thresholdMinutes = settings?.incidentThresholdMinutes || 5;
+      const thresholdMs = thresholdMinutes * 60 * 1000;
+
+      // Check if there's already an open incident for this service
+      const existingIncident = await (this.prisma as any).incident.findFirst({
+        where: {
+          serviceId: service.id,
+          status: {
+            in: ['investigating', 'identified', 'monitoring'],
+          },
+        },
+        orderBy: { startedAt: 'desc' },
+      });
+
+      // If there's already an open incident, don't create another one
+      if (existingIncident) {
+        return;
+      }
+
+      // Get recent status checks (last 100) to find consecutive down checks
+      const recentChecks = await this.prisma.statusCheck.findMany({
+        where: {
+          serviceId: service.id,
+        },
+        orderBy: { checkedAt: 'desc' },
+        take: 100,
+      });
+
+      if (recentChecks.length === 0) {
+        return;
+      }
+
+      // Find the first consecutive down check (working backwards from current)
+      let firstDownCheck: any = null;
+      for (let i = 0; i < recentChecks.length; i++) {
+        const check = recentChecks[i];
+        if (check.status === 'down') {
+          firstDownCheck = check;
+        } else {
+          // If we hit a non-down check, stop looking
+          break;
+        }
+      }
+
+      if (!firstDownCheck) {
+        return;
+      }
+
+      // Calculate time since first consecutive down check
+      const timeSinceFirstDown = new Date(currentCheck.checkedAt).getTime() - new Date(firstDownCheck.checkedAt).getTime();
+
+      // Check if threshold has been exceeded
+      if (timeSinceFirstDown >= thresholdMs) {
+        const incident = await (this.prisma as any).incident.create({
+          data: {
+            serviceId: service.id,
+            title: `${service.name} is down`,
+            description: `Service has been down for ${Math.round(timeSinceFirstDown / 60000)} minutes. ${currentCheck.errorMessage || 'Connection failed'}`,
+            status: 'investigating',
+          },
+          include: {
+            service: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        });
+
+        this.logger.warn(`Created incident for service ${service.name}: ${incident.id}`);
+
+        // Send webhook notification
+        await this.webhookService.sendIncidentWebhook(incident, service);
+      }
+    } catch (error) {
+      this.logger.error(`Error checking/creating incident for service ${service.id}:`, error);
+      // Don't throw - incident creation failures shouldn't break service checks
     }
   }
 }

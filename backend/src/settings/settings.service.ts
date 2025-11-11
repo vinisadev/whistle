@@ -40,6 +40,7 @@ export class SettingsService {
         twilioEncryptedAuthToken: true,
         twilioFromNumber: true,
         callThresholdMinutes: true,
+        incidentThresholdMinutes: true,
       },
     });
     // Return defaults if not set
@@ -50,11 +51,12 @@ export class SettingsService {
         twilioEncryptedAuthToken: null,
         twilioFromNumber: null,
         callThresholdMinutes: 5,
+        incidentThresholdMinutes: 5,
       }
     );
   }
 
-  async updateTwilioSettings(data: { twilioAccountSid?: string | null; twilioEncryptedAuthToken?: string | null; twilioFromNumber?: string | null; callThresholdMinutes?: number }) {
+  async updateTwilioSettings(data: { twilioAccountSid?: string | null; twilioEncryptedAuthToken?: string | null; twilioFromNumber?: string | null; callThresholdMinutes?: number; incidentThresholdMinutes?: number }) {
     await (this.prisma as any).globalSetting.upsert({
       where: { id: 'global' },
       create: {
@@ -64,13 +66,15 @@ export class SettingsService {
         twilioEncryptedAuthToken: data.twilioEncryptedAuthToken ?? null,
         twilioFromNumber: data.twilioFromNumber ?? null,
         callThresholdMinutes: data.callThresholdMinutes ?? 5,
+        incidentThresholdMinutes: data.incidentThresholdMinutes ?? 5,
       },
       update: {
         twilioAccountSid: data.twilioAccountSid ?? null,
         twilioAuthToken: null,
         twilioEncryptedAuthToken: data.twilioEncryptedAuthToken ?? undefined,
         twilioFromNumber: data.twilioFromNumber ?? null,
-        callThresholdMinutes: data.callThresholdMinutes ?? 5,
+        callThresholdMinutes: data.callThresholdMinutes ?? undefined,
+        incidentThresholdMinutes: data.incidentThresholdMinutes ?? undefined,
       },
     });
     return this.getTwilioSettings();

@@ -5,15 +5,20 @@ import { UpdateServiceDto } from './dto/update-service.dto';
 import { CreateMaintenanceWindowDto } from './dto/create-maintenance-window.dto';
 import { UpdateMaintenanceWindowDto } from './dto/update-maintenance-window.dto';
 import { AddMaintenanceUpdateDto } from './dto/add-maintenance-update.dto';
+import { CreateIncidentDto } from './dto/create-incident.dto';
+import { UpdateIncidentDto } from './dto/update-incident.dto';
+import { AddIncidentUpdateDto } from './dto/add-incident-update.dto';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
+import { WebhookService } from './webhook.service';
 
 @Injectable()
 export class ServicesService {
   constructor(
     private prisma: PrismaService,
     private httpService: HttpService,
+    private webhookService: WebhookService,
   ) {}
 
   async create(createServiceDto: CreateServiceDto) {
@@ -258,13 +263,60 @@ export class ServicesService {
   async getIncidents(serviceId: string) {
     return (this.prisma as any).incident.findMany({
       where: { serviceId },
+      include: {
+        updates: {
+          orderBy: { createdAt: 'desc' },
+        },
+      },
       orderBy: { startedAt: 'desc' },
       take: 100,
     });
   }
 
   async getAllIncidents() {
-    return (this.prisma as any).incident.findMany({
+    try {
+      return await (this.prisma as any).incident.findMany({
+        include: {
+          service: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+          updates: {
+            orderBy: { createdAt: 'desc' },
+            take: 5, // Latest 5 updates
+          },
+        },
+        orderBy: { startedAt: 'desc' },
+        take: 100,
+      });
+    } catch (error) {
+      console.error('Error fetching incidents:', error);
+      // If updates table doesn't exist yet, try without it
+      try {
+        return await (this.prisma as any).incident.findMany({
+          include: {
+            service: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+          orderBy: { startedAt: 'desc' },
+          take: 100,
+        });
+      } catch (fallbackError) {
+        console.error('Error fetching incidents (fallback):', fallbackError);
+        throw error; // Throw original error
+      }
+    }
+  }
+
+  async getIncident(id: string) {
+    const incident = await (this.prisma as any).incident.findUnique({
+      where: { id },
       include: {
         service: {
           select: {
@@ -272,10 +324,17 @@ export class ServicesService {
             name: true,
           },
         },
+        updates: {
+          orderBy: { createdAt: 'asc' },
+        },
       },
-      orderBy: { startedAt: 'desc' },
-      take: 100,
     });
+
+    if (!incident) {
+      throw new NotFoundException(`Incident with ID ${id} not found`);
+    }
+
+    return incident;
   }
 
   async getMaintenanceWindows(serviceId: string) {
@@ -412,6 +471,82 @@ export class ServicesService {
         throw error; // Throw original error
       }
     }
+  }
+
+  async createIncident(serviceId: string, dto: CreateIncidentDto) {
+    // Verify service exists
+    const service = await this.findOne(serviceId);
+
+    const incident = await (this.prisma as any).incident.create({
+      data: {
+        serviceId,
+        title: dto.title,
+        description: dto.description,
+        status: dto.status || 'investigating',
+      },
+      include: {
+        service: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        updates: true,
+      },
+    });
+
+    // Send webhook notification
+    await this.webhookService.sendIncidentWebhook(incident, service);
+
+    return incident;
+  }
+
+  async updateIncident(id: string, dto: UpdateIncidentDto) {
+    await this.getIncident(id);
+
+    const updateData: any = {};
+    if (dto.title !== undefined) updateData.title = dto.title;
+    if (dto.description !== undefined) updateData.description = dto.description;
+    if (dto.status !== undefined) {
+      updateData.status = dto.status;
+      // If status is being set to resolved, set resolvedAt timestamp
+      if (dto.status === 'resolved') {
+        updateData.resolvedAt = new Date();
+      } else {
+        // If status is changed from resolved to something else, clear resolvedAt
+        const currentIncident = await this.getIncident(id);
+        if (currentIncident.status === 'resolved') {
+          updateData.resolvedAt = null;
+        }
+      }
+    }
+
+    return (this.prisma as any).incident.update({
+      where: { id },
+      data: updateData,
+      include: {
+        service: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        updates: {
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+  }
+
+  async addIncidentUpdate(incidentId: string, dto: AddIncidentUpdateDto) {
+    await this.getIncident(incidentId);
+
+    return (this.prisma as any).incidentUpdate.create({
+      data: {
+        incidentId,
+        message: dto.message,
+      },
+    });
   }
 }
 

@@ -242,6 +242,21 @@ export default function ServiceDetailPage() {
                   <h3 className="text-sm font-semibold text-black dark:text-zinc-50">{i.title}</h3>
                   {i.description && <p className="text-sm text-zinc-600 dark:text-zinc-400">{i.description}</p>}
                   <span className="inline-block mt-2 text-xs px-2 py-1 rounded bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400">{i.status}</span>
+                  {i.updates && i.updates.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
+                      <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-2">Updates:</p>
+                      <div className="space-y-2">
+                        {i.updates.map((update: { id: string; message: string; createdAt: string }) => (
+                          <div key={update.id} className="text-sm text-zinc-600 dark:text-zinc-400">
+                            <span className="text-xs text-zinc-500 dark:text-zinc-500">
+                              {new Date(update.createdAt).toLocaleString()}:
+                            </span>{' '}
+                            {update.message}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </li>
               ))}
             </ol>

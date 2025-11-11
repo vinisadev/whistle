@@ -123,30 +123,46 @@ function IncidentTimeline({ incidents }: { incidents: Incident[] }) {
             </h3>
             <div className="space-y-4 mb-4">
               {dayIncidents.map((incident) => (
-                <Link
-                  key={incident.id}
-                  href={`/status/${incident.serviceId}`}
-                  className="block hover:opacity-80 transition-opacity cursor-pointer"
-                >
-                  <div className="mb-2">
-                    <h4 className="text-base font-semibold text-amber-600 dark:text-amber-400 mb-1">
-                      {incident.title}
-                    </h4>
-                    {incident.status && (
-                      <p className="text-sm font-bold text-black dark:text-zinc-50 mb-1">
-                        {incident.status.charAt(0).toUpperCase() + incident.status.slice(1)}
+                <div key={incident.id} className="border-b border-zinc-200 dark:border-zinc-800 pb-4 last:border-b-0">
+                  <Link
+                    href={`/status/${incident.serviceId}`}
+                    className="block hover:opacity-80 transition-opacity cursor-pointer"
+                  >
+                    <div className="mb-2">
+                      <h4 className="text-base font-semibold text-amber-600 dark:text-amber-400 mb-1">
+                        {incident.title}
+                      </h4>
+                      {incident.status && (
+                        <p className="text-sm font-bold text-black dark:text-zinc-50 mb-1">
+                          {incident.status.charAt(0).toUpperCase() + incident.status.slice(1)}
+                        </p>
+                      )}
+                      {incident.description && (
+                        <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-1">
+                          - {incident.description}
+                        </p>
+                      )}
+                      <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">
+                        {formatTime(incident.startedAt)}
                       </p>
-                    )}
-                    {incident.description && (
-                      <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-1">
-                        - {incident.description}
-                      </p>
-                    )}
-                    <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">
-                      {formatTime(incident.startedAt)}
-                    </p>
-                  </div>
-                </Link>
+                    </div>
+                  </Link>
+                  {incident.updates && incident.updates.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
+                      <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-2">Updates:</p>
+                      <div className="space-y-2">
+                        {incident.updates.map((update: { id: string; message: string; createdAt: string }) => (
+                          <div key={update.id} className="text-sm text-zinc-600 dark:text-zinc-400">
+                            <span className="text-xs text-zinc-500 dark:text-zinc-500">
+                              {new Date(update.createdAt).toLocaleString()}:
+                            </span>{' '}
+                            {update.message}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
             {index < sortedDates.length - 1 && (
