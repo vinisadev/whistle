@@ -5,6 +5,7 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
 import { WebhookService } from './webhook.service';
+import { CallService } from './call.service';
 
 @Injectable()
 export class ServiceSchedulerService {
@@ -15,6 +16,7 @@ export class ServiceSchedulerService {
     private prisma: PrismaService,
     private httpService: HttpService,
     private webhookService: WebhookService,
+    private callService: CallService,
   ) {}
 
   // Run every minute to check which services need to be checked
@@ -344,6 +346,9 @@ export class ServiceSchedulerService {
 
         // Send webhook notification
         await this.webhookService.sendIncidentWebhook(incident, service);
+
+        // Place calls to incident contacts
+        await this.callService.placeIncidentCall(incident, service);
       } else {
         this.logger.debug(`Service ${service.id} has been ${currentStatus} for ${Math.round(timeSinceFirstProblem / 60000)} minutes, threshold is ${thresholdMinutes} minutes`);
       }

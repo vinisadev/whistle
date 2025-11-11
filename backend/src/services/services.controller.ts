@@ -7,7 +7,10 @@ import {
   Param,
   Delete,
   UseGuards,
+  Res,
+  Header,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { ServicesService } from './services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
@@ -54,6 +57,16 @@ export class ServicesController {
   @ApiResponse({ status: 200, description: 'All incidents list' })
   getAllIncidents() {
     return this.servicesService.getAllIncidents();
+  }
+
+  @Get('twiml/incident/:incidentId')
+  @Header('Content-Type', 'application/xml')
+  @ApiOperation({ summary: 'Get TwiML for incident call (public webhook)' })
+  @ApiResponse({ status: 200, description: 'TwiML XML response', content: { 'application/xml': {} } })
+  async getIncidentTwiML(@Param('incidentId') incidentId: string, @Res() res: Response) {
+    const twiml = await this.servicesService.getIncidentTwiML(incidentId);
+    res.set('Content-Type', 'application/xml');
+    return res.send(twiml);
   }
 
   @Get('incidents/:incidentId')

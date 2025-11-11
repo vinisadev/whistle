@@ -12,6 +12,7 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
 import { WebhookService } from './webhook.service';
+import { CallService } from './call.service';
 
 @Injectable()
 export class ServicesService {
@@ -19,6 +20,7 @@ export class ServicesService {
     private prisma: PrismaService,
     private httpService: HttpService,
     private webhookService: WebhookService,
+    private callService: CallService,
   ) {}
 
   async create(createServiceDto: CreateServiceDto) {
@@ -498,6 +500,9 @@ export class ServicesService {
     // Send webhook notification
     await this.webhookService.sendIncidentWebhook(incident, service);
 
+    // Place calls to incident contacts
+    await this.callService.placeIncidentCall(incident, service);
+
     return incident;
   }
 
@@ -547,6 +552,33 @@ export class ServicesService {
         message: dto.message,
       },
     });
+  }
+
+  async getIncidentTwiML(incidentId: string): Promise<string> {
+    const incident = await this.getIncident(incidentId);
+    const service = await this.findOne(incident.serviceId);
+
+    // Build the call message
+    const statusText = incident.status === 'down' ? 'down' : 'degraded';
+    const message = `Hello, this is an automated alert from your monitoring system. An incident has been detected for ${service.name}. ${incident.title}. ${incident.description || 'Please check the dashboard for more details.'} Thank you.`;
+
+    // Escape XML special characters
+    const escapeXml = (text: string): string => {
+      return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    };
+
+    // Generate TwiML XML
+    const twiml = `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Say voice="alice" language="en-US">${escapeXml(message)}</Say>
+</Response>`;
+
+    return twiml;
   }
 }
 
