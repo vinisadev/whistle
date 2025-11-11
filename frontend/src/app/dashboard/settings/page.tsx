@@ -18,6 +18,12 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [twilioAccountSid, setTwilioAccountSid] = useState<string>('');
+  const [twilioAuthToken, setTwilioAuthToken] = useState<string>(''); // used only for validation
+  const [twilioFromNumber, setTwilioFromNumber] = useState<string>('');
+  const [threshold, setThreshold] = useState<number>(5);
+  const [savingTwilio, setSavingTwilio] = useState(false);
+  const [availableNumbers, setAvailableNumbers] = useState<Array<{ sid: string; phoneNumber: string; friendlyName?: string }>>([]);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -27,12 +33,16 @@ export default function SettingsPage() {
     const load = async () => {
       try {
         setLoading(true);
-        const [allUsers, contacts] = await Promise.all([
+        const [allUsers, contacts, twilio] = await Promise.all([
           apiClient.listUsers(),
           apiClient.getIncidentContacts(),
+          apiClient.getTwilioSettings(),
         ]);
         setUsers(allUsers);
         setSelectedIds(contacts.map((u: SimpleUser) => u.id));
+        setTwilioAccountSid(twilio.twilioAccountSid || '');
+        setTwilioFromNumber(twilio.twilioFromNumber || '');
+        setThreshold(twilio.callThresholdMinutes ?? 5);
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load settings');
       } finally {
@@ -59,6 +69,24 @@ export default function SettingsPage() {
       setError(e instanceof Error ? e.message : 'Failed to save settings');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const onSaveTwilio = async () => {
+    setSavingTwilio(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiClient.updateTwilioSettings({
+        twilioAccountSid,
+        twilioFromNumber,
+        callThresholdMinutes: threshold,
+      });
+      setSuccess('Twilio settings saved.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to save Twilio settings');
+    } finally {
+      setSavingTwilio(false);
     }
   };
 
@@ -133,6 +161,104 @@ export default function SettingsPage() {
                 className="px-4 py-2 text-sm font-medium text-white bg-black dark:bg-zinc-50 dark:text-black rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors disabled:opacity-50"
               >
                 {saving ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-white dark:bg-zinc-900 p-6 shadow">
+            <h2 className="text-lg font-semibold text-black dark:text-zinc-50 mb-4">
+              Twilio
+            </h2>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">
+              Provide your Twilio credentials and call threshold. Calls will be placed to selected contacts when a service is down for the configured time.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Account SID</label>
+                <input
+                  type="text"
+                  value={twilioAccountSid}
+                  onChange={(e) => setTwilioAccountSid(e.target.value)}
+                  className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-black dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-zinc-500"
+                  placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Auth Token (for validation only)</label>
+                <input
+                  type="password"
+                  value={twilioAuthToken}
+                  onChange={(e) => setTwilioAuthToken(e.target.value)}
+                  className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-black dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-zinc-500"
+                  placeholder="••••••••"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setError(null);
+                    setSuccess(null);
+                    try {
+                      const res = await apiClient.validateTwilioCredentials({
+                        twilioAccountSid,
+                        twilioAuthToken,
+                      });
+                      setAvailableNumbers(res.numbers || []);
+                      setSuccess('Credentials validated. Numbers fetched.');
+                    } catch (e) {
+                      setAvailableNumbers([]);
+                      setError(e instanceof Error ? e.message : 'Failed to validate credentials');
+                    }
+                  }}
+                  className="px-3 py-2 text-sm font-medium text-white bg-black dark:bg-zinc-50 dark:text-black rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+                >
+                  Validate & Fetch Numbers
+                </button>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">From Number</label>
+                {availableNumbers.length > 0 ? (
+                  <select
+                    value={twilioFromNumber}
+                    onChange={(e) => setTwilioFromNumber(e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-black dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-zinc-500"
+                  >
+                    <option value="">Select a number</option>
+                    {availableNumbers.map((n) => (
+                      <option key={n.sid} value={n.phoneNumber}>
+                        {n.phoneNumber}{n.friendlyName ? ` - ${n.friendlyName}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="tel"
+                    value={twilioFromNumber}
+                    onChange={(e) => setTwilioFromNumber(e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-black dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-zinc-500"
+                    placeholder="+14155552671"
+                  />
+                )}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Call After (minutes)</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={threshold}
+                  onChange={(e) => setThreshold(parseInt(e.target.value || '1', 10))}
+                  className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-black dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-zinc-500"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end mt-4">
+              <button
+                onClick={onSaveTwilio}
+                disabled={savingTwilio}
+                className="px-4 py-2 text-sm font-medium text-white bg-black dark:bg-zinc-50 dark:text-black rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors disabled:opacity-50"
+              >
+                {savingTwilio ? 'Saving...' : 'Save'}
               </button>
             </div>
           </div>

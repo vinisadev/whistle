@@ -16,26 +16,32 @@ model User {
     createdAt DateTime @default(now()) @map("created_at")
     updatedAt DateTime @updatedAt @map("uppdated_at")
 
-    // Settings relations
-    incidentContactsOwned IncidentContact[] @relation("OwnerToContacts")
-    incidentContactsAsContact IncidentContact[] @relation("ContactToOwners")
+    incidentContact IncidentContact?
 
     @@map("users")
 }
 
 model IncidentContact {
     id String @id @default(cuid())
-    ownerId String
-    contactId String
+    userId String @unique
     createdAt DateTime @default(now()) @map("created_at")
 
-    owner   User @relation("OwnerToContacts", fields: [ownerId], references: [id], onDelete: Cascade)
-    contact User @relation("ContactToOwners", fields: [contactId], references: [id], onDelete: Cascade)
+    user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-    @@unique([ownerId, contactId])
-    @@index([ownerId])
-    @@index([contactId])
     @@map("incident_contacts")
+}
+
+model GlobalSetting {
+    id String @id
+    twilioAccountSid String?
+    twilioAuthToken String?
+    twilioEncryptedAuthToken String?
+    twilioFromNumber String?
+    callThresholdMinutes Int @default(5)
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    @@map("global_settings")
 }
 
 model Service {

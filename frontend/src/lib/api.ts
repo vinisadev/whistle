@@ -140,6 +140,24 @@ class ApiClient {
     });
   }
 
+  async getTwilioSettings(): Promise<{ twilioAccountSid: string | null; twilioAuthToken: string | null; twilioFromNumber: string | null; callThresholdMinutes: number }> {
+    return this.request('/settings/twilio');
+  }
+
+  async updateTwilioSettings(data: { twilioAccountSid?: string | null; twilioEncryptedAuthToken?: string | null; twilioFromNumber?: string | null; callThresholdMinutes?: number }): Promise<any> {
+    return this.request('/settings/twilio', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async validateTwilioCredentials(data: { twilioAccountSid: string; twilioAuthToken: string }): Promise<{ valid: boolean; numbers: Array<{ sid: string; phoneNumber: string; friendlyName?: string }> }> {
+    return this.request('/settings/twilio/validate', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
   // Services API
   async getServices(): Promise<any[]> {
     return this.request<any[]>('/services');
