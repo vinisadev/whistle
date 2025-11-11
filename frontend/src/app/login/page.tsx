@@ -100,13 +100,7 @@ export default function LoginPage() {
 
           <div className="text-center">
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Don't have an account?{' '}
-              <a
-                href="/register"
-                className="font-medium text-black dark:text-zinc-50 hover:underline"
-              >
-                Sign up
-              </a>
+              Don't have an account? Contact an administrator.
             </p>
           </div>
         </form>

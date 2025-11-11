@@ -49,6 +49,12 @@ export default function DashboardPage() {
                 + Create Service
               </button>
               <Link
+                href="/dashboard/users/new"
+                className="px-4 py-2 text-sm font-medium text-white bg-black dark:bg-zinc-50 dark:text-black rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+              >
+                + New User
+              </Link>
+              <Link
                 href="/dashboard/profile"
                 className="px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:text-black dark:hover:text-zinc-50 border border-zinc-300 dark:border-zinc-700 rounded-md hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
               >
