@@ -22,6 +22,7 @@ export default function SettingsPage() {
   const [twilioAuthToken, setTwilioAuthToken] = useState<string>(''); // used only for validation
   const [twilioFromNumber, setTwilioFromNumber] = useState<string>('');
   const [threshold, setThreshold] = useState<number>(5);
+  const [incidentThreshold, setIncidentThreshold] = useState<number>(5);
   const [savingTwilio, setSavingTwilio] = useState(false);
   const [availableNumbers, setAvailableNumbers] = useState<Array<{ sid: string; phoneNumber: string; friendlyName?: string }>>([]);
   const [webhookType, setWebhookType] = useState<string>('slack');
@@ -48,6 +49,7 @@ export default function SettingsPage() {
         setTwilioAccountSid(twilio.twilioAccountSid || '');
         setTwilioFromNumber(twilio.twilioFromNumber || '');
         setThreshold(twilio.callThresholdMinutes ?? 5);
+        setIncidentThreshold(twilio.incidentThresholdMinutes ?? 5);
         setWebhookType(webhook.webhookType || 'slack');
         setWebhookUrl(webhook.webhookUrl || '');
         setWebhookEnabled(!!webhook.webhookEnabled);
@@ -107,6 +109,7 @@ export default function SettingsPage() {
         twilioAccountSid,
         twilioFromNumber,
         callThresholdMinutes: threshold,
+        incidentThresholdMinutes: incidentThreshold,
       });
       setSuccess('Twilio settings saved.');
     } catch (e) {
@@ -276,6 +279,22 @@ export default function SettingsPage() {
                   onChange={(e) => setThreshold(parseInt(e.target.value || '1', 10))}
                   className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-black dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-zinc-500"
                 />
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                  Time before placing a call when a service is down
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Incident Threshold (minutes)</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={incidentThreshold}
+                  onChange={(e) => setIncidentThreshold(parseInt(e.target.value || '1', 10))}
+                  className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-black dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-zinc-500"
+                />
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                  Time before automatically creating an incident when a service is down
+                </p>
               </div>
             </div>
             <div className="flex justify-end mt-4">

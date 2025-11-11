@@ -139,8 +139,8 @@ export class ServiceSchedulerService {
         });
 
         // Check if we need to create an incident
-        if (status === 'down') {
-          await this.checkAndCreateIncident(service, statusCheck);
+        if (status === 'down' || status === 'degraded') {
+          await this.checkAndCreateIncident(service, statusCheck, status);
         }
 
         this.logger.debug(
@@ -175,8 +175,8 @@ export class ServiceSchedulerService {
       });
 
       // Check if we need to create an incident
-      if (status === 'down') {
-        await this.checkAndCreateIncident(service, statusCheck);
+      if (status === 'down' || status === 'degraded') {
+        await this.checkAndCreateIncident(service, statusCheck, status);
       }
 
       this.logger.warn(
@@ -185,7 +185,7 @@ export class ServiceSchedulerService {
     }
   }
 
-  private async checkAndCreateIncident(service: any, currentCheck: any): Promise<void> {
+  private async checkAndCreateIncident(service: any, currentCheck: any, currentStatus: 'down' | 'degraded'): Promise<void> {
     try {
       // Get incident threshold from global settings
       const settings = await (this.prisma as any).globalSetting.findUnique({
@@ -209,10 +209,63 @@ export class ServiceSchedulerService {
 
       // If there's already an open incident, don't create another one
       if (existingIncident) {
+        this.logger.debug(`Skipping incident creation for service ${service.id}: open incident already exists (${existingIncident.id})`);
         return;
       }
 
-      // Get recent status checks (last 100) to find consecutive down checks
+      // Check for recently resolved incidents to avoid creating a new one immediately after resolution
+      // Only create a new incident if the service has been down for the threshold again
+      const recentlyResolvedIncident = await (this.prisma as any).incident.findFirst({
+        where: {
+          serviceId: service.id,
+          status: 'resolved',
+        },
+        orderBy: { resolvedAt: 'desc' },
+      });
+
+      // If there's a recently resolved incident (within the last threshold period), 
+      // we need to ensure the service has been down for the full threshold again
+      if (recentlyResolvedIncident && recentlyResolvedIncident.resolvedAt) {
+        const resolvedAt = new Date(recentlyResolvedIncident.resolvedAt).getTime();
+        const timeSinceResolution = new Date(currentCheck.checkedAt).getTime() - resolvedAt;
+        
+        // If the incident was resolved very recently (within threshold), 
+        // we should check if the service has been down for the full threshold since resolution
+        if (timeSinceResolution < thresholdMs) {
+          // Get checks since the incident was resolved
+          const checksSinceResolution = await this.prisma.statusCheck.findMany({
+            where: {
+              serviceId: service.id,
+              checkedAt: {
+                gte: new Date(resolvedAt),
+              },
+            },
+            orderBy: { checkedAt: 'asc' },
+          });
+
+          // Check if ALL checks since resolution are down/degraded
+          const allProblemChecks = checksSinceResolution.every(
+            (check: any) => check.status === 'down' || check.status === 'degraded'
+          );
+
+          if (!allProblemChecks || checksSinceResolution.length === 0) {
+            this.logger.debug(`Skipping incident creation for service ${service.id}: recently resolved incident, service not continuously down since resolution`);
+            return;
+          }
+
+          // If all checks since resolution are problems, check if enough time has passed
+          const firstCheckAfterResolution = checksSinceResolution[0];
+          const timeSinceFirstProblemAfterResolution = 
+            new Date(currentCheck.checkedAt).getTime() - new Date(firstCheckAfterResolution.checkedAt).getTime();
+
+          if (timeSinceFirstProblemAfterResolution < thresholdMs) {
+            this.logger.debug(`Skipping incident creation for service ${service.id}: not enough time has passed since resolution (${Math.round(timeSinceFirstProblemAfterResolution / 60000)} minutes)`);
+            return;
+          }
+        }
+      }
+
+      // Get recent status checks (last 100) to find consecutive down/degraded checks
       const recentChecks = await this.prisma.statusCheck.findMany({
         where: {
           serviceId: service.id,
@@ -225,32 +278,56 @@ export class ServiceSchedulerService {
         return;
       }
 
-      // Find the first consecutive down check (working backwards from current)
-      let firstDownCheck: any = null;
+      // Find the first consecutive down/degraded check (working backwards from current)
+      // We need to find the oldest check in a consecutive sequence of down/degraded statuses
+      let firstProblemCheck: any = null;
+      let consecutiveCount = 0;
+      
       for (let i = 0; i < recentChecks.length; i++) {
         const check = recentChecks[i];
-        if (check.status === 'down') {
-          firstDownCheck = check;
+        if (check.status === 'down' || check.status === 'degraded') {
+          // Keep updating firstProblemCheck to the oldest one in the sequence
+          firstProblemCheck = check;
+          consecutiveCount++;
         } else {
-          // If we hit a non-down check, stop looking
+          // If we hit an operational check, stop looking
           break;
         }
       }
 
-      if (!firstDownCheck) {
+      if (!firstProblemCheck || consecutiveCount === 0) {
         return;
       }
 
-      // Calculate time since first consecutive down check
-      const timeSinceFirstDown = new Date(currentCheck.checkedAt).getTime() - new Date(firstDownCheck.checkedAt).getTime();
+      // Calculate time since first consecutive problem check
+      const timeSinceFirstProblem = new Date(currentCheck.checkedAt).getTime() - new Date(firstProblemCheck.checkedAt).getTime();
 
       // Check if threshold has been exceeded
-      if (timeSinceFirstDown >= thresholdMs) {
+      if (timeSinceFirstProblem >= thresholdMs) {
+        // Double-check that no incident was created in the last minute (race condition protection)
+        const veryRecentIncident = await (this.prisma as any).incident.findFirst({
+          where: {
+            serviceId: service.id,
+            createdAt: {
+              gte: new Date(Date.now() - 60000), // Last 60 seconds
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        if (veryRecentIncident) {
+          this.logger.debug(`Skipping incident creation for service ${service.id}: incident was created very recently (${veryRecentIncident.id})`);
+          return;
+        }
+
+        const statusText = currentStatus === 'down' ? 'down' : 'degraded';
+        const minutesDown = Math.round(timeSinceFirstProblem / 60000);
+        
         const incident = await (this.prisma as any).incident.create({
           data: {
             serviceId: service.id,
-            title: `${service.name} is down`,
-            description: `Service has been down for ${Math.round(timeSinceFirstDown / 60000)} minutes. ${currentCheck.errorMessage || 'Connection failed'}`,
+            title: `${service.name} is ${statusText}`,
+            description: `Service has been ${statusText} for ${minutesDown} minutes. ${currentCheck.errorMessage || 'Service experiencing issues'}`,
             status: 'investigating',
           },
           include: {
@@ -263,10 +340,12 @@ export class ServiceSchedulerService {
           },
         });
 
-        this.logger.warn(`Created incident for service ${service.name}: ${incident.id}`);
+        this.logger.warn(`Created incident for service ${service.name} (${statusText}): ${incident.id}`);
 
         // Send webhook notification
         await this.webhookService.sendIncidentWebhook(incident, service);
+      } else {
+        this.logger.debug(`Service ${service.id} has been ${currentStatus} for ${Math.round(timeSinceFirstProblem / 60000)} minutes, threshold is ${thresholdMinutes} minutes`);
       }
     } catch (error) {
       this.logger.error(`Error checking/creating incident for service ${service.id}:`, error);

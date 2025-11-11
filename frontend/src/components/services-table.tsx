@@ -107,6 +107,20 @@ const ServicesTable = forwardRef<ServicesTableRef>((props, ref) => {
     }
   };
 
+  const handleDelete = async (serviceId: string, serviceName: string) => {
+    if (!confirm(`Are you sure you want to delete "${serviceName}"? This action cannot be undone and will also delete all associated incidents, maintenance windows, and status checks.`)) {
+      return;
+    }
+    try {
+      await apiClient.deleteService(serviceId);
+      // Refresh data after deletion
+      await fetchData();
+    } catch (err) {
+      alert('Failed to delete service');
+      console.error(err);
+    }
+  };
+
   // Expose refresh function via ref
   useImperativeHandle(ref, () => ({
     refresh: () => fetchData(true), // Show loading when manually refreshing
@@ -232,6 +246,13 @@ const ServicesTable = forwardRef<ServicesTableRef>((props, ref) => {
                       title="Create incident"
                     >
                       ⚠️
+                    </button>
+                    <button
+                      onClick={() => handleDelete(service.id, service.name)}
+                      className="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300"
+                      title="Delete service"
+                    >
+                      🗑️
                     </button>
                   </td>
                 </tr>
