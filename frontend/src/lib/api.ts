@@ -124,6 +124,22 @@ class ApiClient {
     return this.getToken() !== null;
   }
 
+  // Settings API
+  async listUsers(): Promise<Array<{ id: string; name: string; email: string; mobile?: string }>> {
+    return this.request('/settings/users');
+  }
+
+  async getIncidentContacts(): Promise<Array<{ id: string; name: string; email: string; mobile?: string }>> {
+    return this.request('/settings/incident-contacts');
+  }
+
+  async setIncidentContacts(contactIds: string[]): Promise<any> {
+    return this.request('/settings/incident-contacts', {
+      method: 'PATCH',
+      body: JSON.stringify({ contactIds }),
+    });
+  }
+
   // Services API
   async getServices(): Promise<any[]> {
     return this.request<any[]>('/services');

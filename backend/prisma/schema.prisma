@@ -16,7 +16,26 @@ model User {
     createdAt DateTime @default(now()) @map("created_at")
     updatedAt DateTime @updatedAt @map("uppdated_at")
 
+    // Settings relations
+    incidentContactsOwned IncidentContact[] @relation("OwnerToContacts")
+    incidentContactsAsContact IncidentContact[] @relation("ContactToOwners")
+
     @@map("users")
+}
+
+model IncidentContact {
+    id String @id @default(cuid())
+    ownerId String
+    contactId String
+    createdAt DateTime @default(now()) @map("created_at")
+
+    owner   User @relation("OwnerToContacts", fields: [ownerId], references: [id], onDelete: Cascade)
+    contact User @relation("ContactToOwners", fields: [contactId], references: [id], onDelete: Cascade)
+
+    @@unique([ownerId, contactId])
+    @@index([ownerId])
+    @@index([contactId])
+    @@map("incident_contacts")
 }
 
 model Service {

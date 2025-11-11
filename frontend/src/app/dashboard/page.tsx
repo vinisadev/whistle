@@ -60,6 +60,12 @@ export default function DashboardPage() {
               >
                 My Profile
               </Link>
+              <Link
+                href="/dashboard/settings"
+                className="px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:text-black dark:hover:text-zinc-50 border border-zinc-300 dark:border-zinc-700 rounded-md hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+              >
+                Settings
+              </Link>
               <span className="text-sm text-zinc-600 dark:text-zinc-400">
                 {user.name}
               </span>
