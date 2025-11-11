@@ -105,9 +105,24 @@ model MaintenanceWindow {
     status String // 'scheduled' | 'in_progress' | 'completed' | 'canceled'
     startsAt DateTime @map("starts_at")
     endsAt DateTime? @map("ends_at")
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
 
     service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+    updates MaintenanceUpdate[]
 
     @@index([serviceId, startsAt])
     @@map("maintenance_windows")
+}
+
+model MaintenanceUpdate {
+    id String @id @default(cuid())
+    maintenanceWindowId String
+    message String
+    createdAt DateTime @default(now()) @map("created_at")
+
+    maintenanceWindow MaintenanceWindow @relation(fields: [maintenanceWindowId], references: [id], onDelete: Cascade)
+
+    @@index([maintenanceWindowId, createdAt])
+    @@map("maintenance_updates")
 }

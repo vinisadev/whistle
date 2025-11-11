@@ -87,3 +87,30 @@ export async function getAllIncidents(): Promise<Incident[]> {
   return response.json();
 }
 
+export interface MaintenanceWindow {
+  id: string;
+  title: string;
+  description?: string;
+  status: string;
+  startsAt: string;
+  endsAt?: string;
+  createdAt: string;
+  service: {
+    id: string;
+    name: string;
+  };
+  updates?: Array<{
+    id: string;
+    message: string;
+    createdAt: string;
+  }>;
+}
+
+export async function getAllMaintenanceWindows(): Promise<MaintenanceWindow[]> {
+  const response = await fetch(`${API_BASE_URL}/services/maintenance`);
+  if (!response.ok) {
+    throw new Error('Failed to fetch maintenance windows');
+  }
+  return response.json();
+}
+

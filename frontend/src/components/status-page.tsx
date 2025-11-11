@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getStatus, getAllIncidents, type StatusResponse, type ServiceStatus, type Service, type Incident } from '@/lib/status-api';
+import { getStatus, getAllIncidents, getAllMaintenanceWindows, type StatusResponse, type ServiceStatus, type Service, type Incident, type MaintenanceWindow } from '@/lib/status-api';
 import { useAuth } from '@/contexts/auth-context';
 import Link from 'next/link';
 
@@ -162,6 +162,7 @@ function IncidentTimeline({ incidents }: { incidents: Incident[] }) {
 export default function StatusPage() {
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [maintenanceWindows, setMaintenanceWindows] = useState<MaintenanceWindow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { isAuthenticated } = useAuth();
@@ -169,12 +170,18 @@ export default function StatusPage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [statusData, incidentsData] = await Promise.all([
+        const [statusData, incidentsData, maintenanceData] = await Promise.all([
           getStatus(),
           getAllIncidents(),
+          getAllMaintenanceWindows().catch(() => []), // Don't fail if maintenance fetch fails
         ]);
         setStatus(statusData);
         setIncidents(incidentsData);
+        // Filter for only scheduled and in_progress maintenance windows
+        const activeMaintenance = maintenanceData.filter(
+          (mw) => mw.status === 'scheduled' || mw.status === 'in_progress'
+        );
+        setMaintenanceWindows(activeMaintenance);
         setError(null);
       } catch (err) {
         setError('Failed to load status information');
@@ -248,6 +255,81 @@ export default function StatusPage() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        {/* Scheduled Maintenance Section */}
+        {maintenanceWindows.length > 0 && (
+          <div className="mb-8 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-6">
+            <div className="mb-4">
+              <h2 className="text-xl font-semibold text-blue-900 dark:text-blue-100 mb-2">
+                Scheduled Maintenance
+              </h2>
+              <p className="text-sm text-blue-700 dark:text-blue-300">
+                The following maintenance windows are scheduled or in progress:
+              </p>
+            </div>
+            <div className="space-y-4">
+              {maintenanceWindows.map((window) => (
+                <div
+                  key={window.id}
+                  className="rounded-lg border border-blue-200 dark:border-blue-700 bg-white dark:bg-zinc-900 p-4"
+                >
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex-1">
+                      <h3 className="text-lg font-semibold text-black dark:text-zinc-50 mb-1">
+                        {window.title}
+                      </h3>
+                      {window.description && (
+                        <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-2">
+                          {window.description}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-4 text-sm text-zinc-600 dark:text-zinc-400">
+                        <div>
+                          <span className="font-medium text-zinc-700 dark:text-zinc-300">Service:</span>{' '}
+                          {window.service.name}
+                        </div>
+                        <div>
+                          <span className="font-medium text-zinc-700 dark:text-zinc-300">Start:</span>{' '}
+                          {new Date(window.startsAt).toLocaleString()}
+                        </div>
+                        {window.endsAt && (
+                          <div>
+                            <span className="font-medium text-zinc-700 dark:text-zinc-300">End:</span>{' '}
+                            {new Date(window.endsAt).toLocaleString()}
+                          </div>
+                        )}
+                        <div>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            window.status === 'scheduled'
+                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300'
+                              : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300'
+                          }`}>
+                            {window.status === 'scheduled' ? 'Scheduled' : 'In Progress'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  {window.updates && window.updates.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
+                      <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-2">Latest Updates:</p>
+                      <div className="space-y-2">
+                        {window.updates.slice(0, 2).map((update) => (
+                          <div key={update.id} className="text-sm text-zinc-600 dark:text-zinc-400">
+                            <span className="text-xs text-zinc-500 dark:text-zinc-500">
+                              {new Date(update.createdAt).toLocaleString()}:
+                            </span>{' '}
+                            {update.message}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Overall Status Banner */}
         <div className="mb-8 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6">
           <div className="flex items-center justify-between">

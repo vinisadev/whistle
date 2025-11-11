@@ -2,6 +2,9 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
+import { CreateMaintenanceWindowDto } from './dto/create-maintenance-window.dto';
+import { UpdateMaintenanceWindowDto } from './dto/update-maintenance-window.dto';
+import { AddMaintenanceUpdateDto } from './dto/add-maintenance-update.dto';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
@@ -278,9 +281,137 @@ export class ServicesService {
   async getMaintenanceWindows(serviceId: string) {
     return (this.prisma as any).maintenanceWindow.findMany({
       where: { serviceId },
+      include: {
+        updates: {
+          orderBy: { createdAt: 'desc' },
+        },
+      },
       orderBy: { startsAt: 'desc' },
       take: 100,
     });
+  }
+
+  async getMaintenanceWindow(id: string) {
+    const window = await (this.prisma as any).maintenanceWindow.findUnique({
+      where: { id },
+      include: {
+        service: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        updates: {
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+
+    if (!window) {
+      throw new NotFoundException(`Maintenance window with ID ${id} not found`);
+    }
+
+    return window;
+  }
+
+  async createMaintenanceWindow(serviceId: string, dto: CreateMaintenanceWindowDto) {
+    // Verify service exists
+    await this.findOne(serviceId);
+
+    return (this.prisma as any).maintenanceWindow.create({
+      data: {
+        serviceId,
+        title: dto.title,
+        description: dto.description,
+        status: dto.status || 'scheduled',
+        startsAt: new Date(dto.startsAt),
+        endsAt: dto.endsAt ? new Date(dto.endsAt) : null,
+      },
+      include: {
+        updates: true,
+      },
+    });
+  }
+
+  async updateMaintenanceWindow(id: string, dto: UpdateMaintenanceWindowDto) {
+    await this.getMaintenanceWindow(id);
+
+    const updateData: any = {};
+    if (dto.title !== undefined) updateData.title = dto.title;
+    if (dto.description !== undefined) updateData.description = dto.description;
+    if (dto.status !== undefined) updateData.status = dto.status;
+    if (dto.startsAt !== undefined) updateData.startsAt = new Date(dto.startsAt);
+    if (dto.endsAt !== undefined) updateData.endsAt = dto.endsAt ? new Date(dto.endsAt) : null;
+
+    return (this.prisma as any).maintenanceWindow.update({
+      where: { id },
+      data: updateData,
+      include: {
+        updates: {
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+  }
+
+  async deleteMaintenanceWindow(id: string) {
+    await this.getMaintenanceWindow(id);
+
+    return (this.prisma as any).maintenanceWindow.delete({
+      where: { id },
+    });
+  }
+
+  async addMaintenanceUpdate(maintenanceWindowId: string, dto: AddMaintenanceUpdateDto) {
+    await this.getMaintenanceWindow(maintenanceWindowId);
+
+    return (this.prisma as any).maintenanceUpdate.create({
+      data: {
+        maintenanceWindowId,
+        message: dto.message,
+      },
+    });
+  }
+
+  async getAllMaintenanceWindows() {
+    try {
+      return await (this.prisma as any).maintenanceWindow.findMany({
+        include: {
+          service: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+          updates: {
+            orderBy: { createdAt: 'desc' },
+            take: 5, // Latest 5 updates
+          },
+        },
+        orderBy: { startsAt: 'desc' },
+        take: 100,
+      });
+    } catch (error) {
+      console.error('Error fetching maintenance windows:', error);
+      // If updates table doesn't exist yet, try without it
+      try {
+        return await (this.prisma as any).maintenanceWindow.findMany({
+          include: {
+            service: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+          orderBy: { startsAt: 'desc' },
+          take: 100,
+        });
+      } catch (fallbackError) {
+        console.error('Error fetching maintenance windows (fallback):', fallbackError);
+        throw error; // Throw original error
+      }
+    }
   }
 }
 

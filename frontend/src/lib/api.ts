@@ -226,6 +226,58 @@ class ApiClient {
   async hasUsers(): Promise<{ hasUsers: boolean }> {
     return this.request<{ hasUsers: boolean }>('/auth/has-users');
   }
+
+  // Maintenance Windows API
+  async getAllMaintenanceWindows(): Promise<any[]> {
+    return this.request<any[]>('/services/maintenance');
+  }
+
+  async getMaintenanceWindows(serviceId: string): Promise<any[]> {
+    return this.request<any[]>(`/services/${serviceId}/maintenance`);
+  }
+
+  async getMaintenanceWindow(windowId: string): Promise<any> {
+    return this.request<any>(`/services/maintenance/${windowId}`);
+  }
+
+  async createMaintenanceWindow(serviceId: string, data: {
+    title: string;
+    description?: string;
+    startsAt: string;
+    endsAt?: string;
+    status?: string;
+  }): Promise<any> {
+    return this.request(`/services/${serviceId}/maintenance`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateMaintenanceWindow(windowId: string, data: {
+    title?: string;
+    description?: string;
+    startsAt?: string;
+    endsAt?: string;
+    status?: string;
+  }): Promise<any> {
+    return this.request(`/services/maintenance/${windowId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteMaintenanceWindow(windowId: string): Promise<any> {
+    return this.request(`/services/maintenance/${windowId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async addMaintenanceUpdate(windowId: string, message: string): Promise<any> {
+    return this.request(`/services/maintenance/${windowId}/updates`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    });
+  }
 }
 
 export const apiClient = new ApiClient(API_BASE_URL);

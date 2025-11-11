@@ -12,6 +12,9 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { ServicesService } from './services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
+import { CreateMaintenanceWindowDto } from './dto/create-maintenance-window.dto';
+import { UpdateMaintenanceWindowDto } from './dto/update-maintenance-window.dto';
+import { AddMaintenanceUpdateDto } from './dto/add-maintenance-update.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @ApiTags('services')
@@ -50,6 +53,21 @@ export class ServicesController {
     return this.servicesService.getAllIncidents();
   }
 
+  @Get('maintenance')
+  @ApiOperation({ summary: 'Get all maintenance windows across all services (public)' })
+  @ApiResponse({ status: 200, description: 'All maintenance windows list' })
+  getAllMaintenance() {
+    return this.servicesService.getAllMaintenanceWindows();
+  }
+
+  @Get('maintenance/:windowId')
+  @ApiOperation({ summary: 'Get a maintenance window by ID (public)' })
+  @ApiResponse({ status: 200, description: 'Maintenance window details' })
+  @ApiResponse({ status: 404, description: 'Maintenance window not found' })
+  getMaintenanceWindow(@Param('windowId') windowId: string) {
+    return this.servicesService.getMaintenanceWindow(windowId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get a service by ID' })
   @ApiResponse({ status: 200, description: 'Service details' })
@@ -77,6 +95,17 @@ export class ServicesController {
   @ApiResponse({ status: 200, description: 'Maintenance windows list' })
   getMaintenance(@Param('id') id: string) {
     return this.servicesService.getMaintenanceWindows(id);
+  }
+
+  @Post(':id/maintenance')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a maintenance window for a service' })
+  @ApiResponse({ status: 201, description: 'Maintenance window created successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Service not found' })
+  createMaintenance(@Param('id') id: string, @Body() dto: CreateMaintenanceWindowDto) {
+    return this.servicesService.createMaintenanceWindow(id, dto);
   }
 
   @Post(':id/check')
@@ -109,6 +138,39 @@ export class ServicesController {
   @ApiResponse({ status: 404, description: 'Service not found' })
   remove(@Param('id') id: string) {
     return this.servicesService.remove(id);
+  }
+
+  @Patch('maintenance/:windowId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update a maintenance window' })
+  @ApiResponse({ status: 200, description: 'Maintenance window updated successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Maintenance window not found' })
+  updateMaintenanceWindow(@Param('windowId') windowId: string, @Body() dto: UpdateMaintenanceWindowDto) {
+    return this.servicesService.updateMaintenanceWindow(windowId, dto);
+  }
+
+  @Delete('maintenance/:windowId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete a maintenance window' })
+  @ApiResponse({ status: 200, description: 'Maintenance window deleted successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Maintenance window not found' })
+  deleteMaintenanceWindow(@Param('windowId') windowId: string) {
+    return this.servicesService.deleteMaintenanceWindow(windowId);
+  }
+
+  @Post('maintenance/:windowId/updates')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Add an update to a maintenance window' })
+  @ApiResponse({ status: 201, description: 'Update added successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Maintenance window not found' })
+  addMaintenanceUpdate(@Param('windowId') windowId: string, @Body() dto: AddMaintenanceUpdateDto) {
+    return this.servicesService.addMaintenanceUpdate(windowId, dto);
   }
 }
 
