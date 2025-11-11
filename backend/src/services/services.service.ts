@@ -1,0 +1,247 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateServiceDto } from './dto/create-service.dto';
+import { UpdateServiceDto } from './dto/update-service.dto';
+import { HttpService } from '@nestjs/axios';
+import { firstValueFrom } from 'rxjs';
+import { AxiosError } from 'axios';
+
+@Injectable()
+export class ServicesService {
+  constructor(
+    private prisma: PrismaService,
+    private httpService: HttpService,
+  ) {}
+
+  async create(createServiceDto: CreateServiceDto) {
+    return this.prisma.service.create({
+      data: {
+        name: createServiceDto.name,
+        url: createServiceDto.url,
+        type: createServiceDto.type,
+        checkInterval: createServiceDto.checkInterval || 60,
+        timeout: createServiceDto.timeout || 5000,
+        expectedStatus: createServiceDto.expectedStatus,
+        isActive: createServiceDto.isActive ?? true,
+      },
+    });
+  }
+
+  async findAll() {
+    return this.prisma.service.findMany({
+      where: { isActive: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async findOne(id: string) {
+    const service = await this.prisma.service.findUnique({
+      where: { id },
+      include: {
+        statusChecks: {
+          take: 10,
+          orderBy: { checkedAt: 'desc' },
+        },
+      },
+    });
+
+    if (!service) {
+      throw new NotFoundException(`Service with ID ${id} not found`);
+    }
+
+    return service;
+  }
+
+  async update(id: string, updateServiceDto: UpdateServiceDto) {
+    const service = await this.findOne(id);
+    
+    return this.prisma.service.update({
+      where: { id },
+      data: updateServiceDto,
+    });
+  }
+
+  async remove(id: string) {
+    const service = await this.findOne(id);
+    
+    return this.prisma.service.delete({
+      where: { id },
+    });
+  }
+
+  async checkService(serviceId: string) {
+    const service = await this.findOne(serviceId);
+
+    if (!service.isActive) {
+      throw new Error('Service is not active');
+    }
+
+    const startTime = Date.now();
+    let status: 'operational' | 'degraded' | 'down' = 'down';
+    let statusCode: number | null = null;
+    let errorMessage: string | null = null;
+
+    try {
+      if (service.type === 'http' || service.type === 'https') {
+        const response = await firstValueFrom(
+          this.httpService.get(service.url, {
+            timeout: service.timeout,
+            validateStatus: () => true, // Don't throw on any status code
+          }),
+        );
+
+        statusCode = response.status;
+        const responseTime = Date.now() - startTime;
+
+        if (service.expectedStatus) {
+          if (response.status === service.expectedStatus) {
+            status = responseTime < service.timeout * 0.8 ? 'operational' : 'degraded';
+          } else {
+            status = 'down';
+            errorMessage = `Expected status ${service.expectedStatus}, got ${response.status}`;
+          }
+        } else {
+          // Default: 2xx is operational, 3xx/4xx is degraded, 5xx is down
+          if (response.status >= 200 && response.status < 300) {
+            status = responseTime < service.timeout * 0.8 ? 'operational' : 'degraded';
+          } else if (response.status >= 300 && response.status < 500) {
+            status = 'degraded';
+            errorMessage = `HTTP ${response.status}`;
+          } else {
+            status = 'down';
+            errorMessage = `HTTP ${response.status}`;
+          }
+        }
+
+        // Save status check
+        await this.prisma.statusCheck.create({
+          data: {
+            serviceId: service.id,
+            status,
+            responseTime,
+            statusCode,
+            errorMessage,
+          },
+        });
+
+        return {
+          serviceId: service.id,
+          status,
+          responseTime,
+          statusCode,
+          errorMessage,
+          checkedAt: new Date(),
+        };
+      } else {
+        throw new Error(`Service type ${service.type} is not yet supported`);
+      }
+    } catch (error) {
+      const responseTime = Date.now() - startTime;
+      
+      if (error instanceof AxiosError) {
+        errorMessage = error.message;
+        if (error.code === 'ECONNREFUSED' || error.code === 'ETIMEDOUT') {
+          status = 'down';
+        } else {
+          status = 'degraded';
+        }
+      } else {
+        errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        status = 'down';
+      }
+
+      await this.prisma.statusCheck.create({
+        data: {
+          serviceId: service.id,
+          status,
+          responseTime,
+          statusCode,
+          errorMessage,
+        },
+      });
+
+      return {
+        serviceId: service.id,
+        status,
+        responseTime,
+        statusCode,
+        errorMessage,
+        checkedAt: new Date(),
+      };
+    }
+  }
+
+  async getServiceStatus(serviceId: string) {
+    const service = await this.findOne(serviceId);
+
+    // Get recent status checks
+    const recentChecks = await this.prisma.statusCheck.findMany({
+      where: { serviceId },
+      orderBy: { checkedAt: 'desc' },
+      take: 100, // Last 100 checks for uptime calculation
+    });
+
+    if (recentChecks.length === 0) {
+      return {
+        id: service.id,
+        name: service.name,
+        status: 'down' as const,
+        uptime: 0,
+        lastChecked: service.updatedAt.toISOString(),
+        responseTime: null,
+      };
+    }
+
+    const latestCheck = recentChecks[0];
+    const operationalCount = recentChecks.filter(
+      (check) => check.status === 'operational',
+    ).length;
+    const uptime = (operationalCount / recentChecks.length) * 100;
+
+    // Calculate average response time from operational checks
+    const operationalChecks = recentChecks.filter(
+      (check) => check.status === 'operational' && check.responseTime !== null,
+    );
+    const avgResponseTime =
+      operationalChecks.length > 0
+        ? Math.round(
+            operationalChecks.reduce(
+              (sum, check) => sum + (check.responseTime || 0),
+              0,
+            ) / operationalChecks.length,
+          )
+        : null;
+
+    return {
+      id: service.id,
+      name: service.name,
+      status: latestCheck.status as 'operational' | 'degraded' | 'down' | 'maintenance',
+      uptime: Math.round(uptime * 100) / 100,
+      lastChecked: latestCheck.checkedAt.toISOString(),
+      responseTime: avgResponseTime,
+    };
+  }
+
+  async getAllServicesStatus() {
+    const services = await this.findAll();
+    
+    const statusPromises = services.map((service) =>
+      this.getServiceStatus(service.id),
+    );
+
+    const statuses = await Promise.all(statusPromises);
+
+    const overallStatus = statuses.every((s) => s.status === 'operational')
+      ? 'operational'
+      : statuses.some((s) => s.status === 'degraded')
+        ? 'degraded'
+        : 'down';
+
+    return {
+      overall: overallStatus,
+      services: statuses,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+}
+

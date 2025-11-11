@@ -2,11 +2,15 @@
 
 import { useAuth } from '@/contexts/auth-context';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import ServicesTable, { ServicesTableRef } from '@/components/services-table';
+import CreateServiceModal from '@/components/create-service-modal';
 
 export default function DashboardPage() {
   const { user, logout, isAuthenticated, loading } = useAuth();
   const router = useRouter();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const refreshTableRef = useRef<ServicesTableRef>(null);
 
   useEffect(() => {
     if (!loading && !isAuthenticated) {
@@ -37,6 +41,12 @@ export default function DashboardPage() {
               </h1>
             </div>
             <div className="flex items-center space-x-4">
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="px-4 py-2 text-sm font-medium text-white bg-black dark:bg-zinc-50 dark:text-black rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+              >
+                + Create Service
+              </button>
               <span className="text-sm text-zinc-600 dark:text-zinc-400">
                 {user.name}
               </span>
@@ -52,39 +62,57 @@ export default function DashboardPage() {
       </nav>
 
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-        <div className="px-4 py-6 sm:px-0">
-          <div className="rounded-lg bg-white dark:bg-zinc-900 p-8 shadow">
-            <h2 className="text-2xl font-bold text-black dark:text-zinc-50 mb-4">
-              Welcome, {user.name}!
-            </h2>
-            <p className="text-zinc-600 dark:text-zinc-400 mb-6">
-              You have successfully logged in to your dashboard.
-            </p>
-
-            <div className="space-y-4">
-              <div className="p-4 bg-zinc-50 dark:bg-zinc-800 rounded-lg">
-                <h3 className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  Account Information
-                </h3>
-                <dl className="space-y-2">
-                  <div>
-                    <dt className="text-sm text-zinc-500 dark:text-zinc-400">Name</dt>
-                    <dd className="text-sm font-medium text-black dark:text-zinc-50">{user.name}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-zinc-500 dark:text-zinc-400">Email</dt>
-                    <dd className="text-sm font-medium text-black dark:text-zinc-50">{user.email}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-zinc-500 dark:text-zinc-400">User ID</dt>
-                    <dd className="text-sm font-medium text-black dark:text-zinc-50 font-mono">{user.id}</dd>
-                  </div>
-                </dl>
-              </div>
+        <div className="px-4 py-6 sm:px-0 space-y-6">
+          {/* Services Table */}
+          <div className="rounded-lg bg-white dark:bg-zinc-900 shadow">
+            <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800">
+              <h2 className="text-xl font-semibold text-black dark:text-zinc-50">
+                Services
+              </h2>
+              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                Monitor the status of all your services
+              </p>
             </div>
+            <div className="p-6">
+              <ServicesTable ref={refreshTableRef} />
+            </div>
+          </div>
+
+          {/* Account Information */}
+          <div className="rounded-lg bg-white dark:bg-zinc-900 p-6 shadow">
+            <h2 className="text-lg font-semibold text-black dark:text-zinc-50 mb-4">
+              Account Information
+            </h2>
+            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <dt className="text-sm text-zinc-500 dark:text-zinc-400">Name</dt>
+                <dd className="mt-1 text-sm font-medium text-black dark:text-zinc-50">{user.name}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-zinc-500 dark:text-zinc-400">Email</dt>
+                <dd className="mt-1 text-sm font-medium text-black dark:text-zinc-50">{user.email}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-zinc-500 dark:text-zinc-400">User ID</dt>
+                <dd className="mt-1 text-sm font-medium text-black dark:text-zinc-50 font-mono text-xs">{user.id}</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </main>
+
+      {/* Create Service Modal */}
+      <CreateServiceModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={() => {
+          // Refresh the services table immediately after service creation
+          // Small delay to ensure backend has processed the request
+          setTimeout(() => {
+            refreshTableRef.current?.refresh();
+          }, 300);
+        }}
+      />
     </div>
   );
 }

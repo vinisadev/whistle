@@ -113,6 +113,53 @@ class ApiClient {
   isAuthenticated(): boolean {
     return this.getToken() !== null;
   }
+
+  // Services API
+  async getServices(): Promise<any[]> {
+    return this.request<any[]>('/services');
+  }
+
+  async getServiceStatus(): Promise<{
+    overall: 'operational' | 'degraded' | 'down';
+    services: any[];
+    updatedAt: string;
+  }> {
+    return this.request('/services/status');
+  }
+
+  async createService(data: {
+    name: string;
+    url: string;
+    type: string;
+    checkInterval?: number;
+    timeout?: number;
+    expectedStatus?: number;
+    isActive?: boolean;
+  }): Promise<any> {
+    return this.request('/services', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateService(id: string, data: Partial<any>): Promise<any> {
+    return this.request(`/services/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteService(id: string): Promise<any> {
+    return this.request(`/services/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async checkService(id: string): Promise<any> {
+    return this.request(`/services/${id}/check`, {
+      method: 'POST',
+    });
+  }
 }
 
 export const apiClient = new ApiClient(API_BASE_URL);

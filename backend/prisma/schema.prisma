@@ -17,3 +17,36 @@ model User {
 
     @@map("users")
 }
+
+model Service {
+    id String @id @default(cuid())
+    name String
+    url String
+    type String // 'http', 'tcp', 'ping', etc.
+    checkInterval Int @default(60) // seconds
+    timeout Int @default(5000) // milliseconds
+    expectedStatus Int? // HTTP status code for HTTP checks
+    isActive Boolean @default(true)
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+    
+    statusChecks StatusCheck[]
+    
+    @@map("services")
+}
+
+model StatusCheck {
+    id String @id @default(cuid())
+    serviceId String
+    status String // 'operational', 'degraded', 'down'
+    responseTime Int? // milliseconds
+    statusCode Int? // HTTP status code
+    errorMessage String?
+    checkedAt DateTime @default(now()) @map("checked_at")
+    
+    service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+    
+    @@index([serviceId])
+    @@index([checkedAt])
+    @@map("status_checks")
+}
