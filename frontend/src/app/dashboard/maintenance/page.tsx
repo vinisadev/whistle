@@ -15,11 +15,12 @@ interface MaintenanceWindow {
   startsAt: string;
   endsAt?: string;
   createdAt: string;
+  serviceId: string;
   service: {
     id: string;
     name: string;
   };
-  updates: Array<{
+  updates?: Array<{
     id: string;
     message: string;
     createdAt: string;
@@ -288,7 +289,7 @@ export default function MaintenancePage() {
           setIsModalOpen(false);
           setSelectedWindow(null);
         }}
-        maintenanceWindow={selectedWindow}
+        maintenanceWindow={selectedWindow || undefined}
       />
     </div>
   );
