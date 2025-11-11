@@ -27,11 +27,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (token && storedUser) {
       setUser(storedUser);
-      // Optionally verify token is still valid
-      apiClient.getProfile().catch(() => {
-        apiClient.logout();
-        setUser(null);
-      });
+      // Refresh profile to ensure latest fields (e.g., mobile) are present
+      apiClient.getProfile()
+        .then((profile) => {
+          apiClient.setUser(profile);
+          setUser(profile);
+        })
+        .catch(() => {
+          apiClient.logout();
+          setUser(null);
+        });
     }
     setLoading(false);
   }, []);

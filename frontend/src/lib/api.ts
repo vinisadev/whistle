@@ -9,6 +9,7 @@ export interface RegisterDto {
   name: string;
   email: string;
   password: string;
+  mobile: string;
 }
 
 export interface AuthResponse {
@@ -17,6 +18,7 @@ export interface AuthResponse {
     id: string;
     name: string;
     email: string;
+    mobile?: string;
   };
 }
 
@@ -24,6 +26,7 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  mobile?: string;
 }
 
 class ApiClient {
@@ -83,6 +86,13 @@ class ApiClient {
 
   async getProfile(): Promise<User> {
     return this.request<User>('/auth/profile');
+  }
+
+  async updateProfile(data: { name: string; mobile: string }): Promise<User> {
+    return this.request<User>('/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
   }
 
   logout(): void {

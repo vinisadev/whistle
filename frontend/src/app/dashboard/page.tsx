@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import ServicesTable, { ServicesTableRef } from '@/components/services-table';
 import CreateServiceModal from '@/components/create-service-modal';
+import Link from 'next/link';
 
 export default function DashboardPage() {
   const { user, logout, isAuthenticated, loading } = useAuth();
@@ -47,6 +48,12 @@ export default function DashboardPage() {
               >
                 + Create Service
               </button>
+              <Link
+                href="/dashboard/profile"
+                className="px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:text-black dark:hover:text-zinc-50 border border-zinc-300 dark:border-zinc-700 rounded-md hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+              >
+                My Profile
+              </Link>
               <span className="text-sm text-zinc-600 dark:text-zinc-400">
                 {user.name}
               </span>

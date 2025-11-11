@@ -9,6 +9,7 @@ import * as bcrypt from 'bcrypt';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Injectable()
 export class AuthService {
@@ -18,7 +19,7 @@ export class AuthService {
   ) {}
 
   async register(registerDto: RegisterDto): Promise<AuthResponseDto> {
-    const { name, email, password } = registerDto;
+    const { name, email, mobile, password } = registerDto;
 
     // Check if user already exists
     const existingUser = await this.prisma.user.findUnique({
@@ -33,10 +34,11 @@ export class AuthService {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Create user
-    const user = await this.prisma.user.create({
+    const user = await (this.prisma as any).user.create({
       data: {
         name,
         email,
+        mobile,
         password: hashedPassword,
       },
       select: {
@@ -54,6 +56,23 @@ export class AuthService {
       access_token,
       user,
     };
+  }
+
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const updated = await (this.prisma as any).user.update({
+      where: { id: userId },
+      data: {
+        name: dto.name,
+        mobile: dto.mobile,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        mobile: true,
+      },
+    });
+    return updated;
   }
 
   async login(loginDto: LoginDto): Promise<AuthResponseDto> {
@@ -90,12 +109,13 @@ export class AuthService {
   }
 
   async validateUser(userId: string) {
-    const user = await this.prisma.user.findUnique({
+    const user = await (this.prisma as any).user.findUnique({
       where: { id: userId },
       select: {
         id: true,
         name: true,
         email: true,
+        mobile: true,
       },
     });
 
