@@ -30,13 +30,17 @@ WORKDIR /app
 # Copy package files
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
-# Install production dependencies only
+# Install production dependencies (including Prisma for migrations and generation)
 RUN pnpm install --frozen-lockfile --prod
 
-# Copy built application and Prisma files from build stage
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
+# Copy Prisma schema and migrations
 COPY --from=build /app/prisma ./prisma
+
+# Copy built application
+COPY --from=build /app/dist ./dist
+
+# Generate Prisma client (needed at runtime)
+RUN pnpm prisma generate
 
 ENV NODE_ENV=production
 ENV PORT=3001
@@ -44,4 +48,4 @@ ENV PORT=3001
 EXPOSE 3001
 
 # Run migrations and start the application
-CMD pnpm prisma migrate deploy && pnpm prisma generate && pnpm start:prod
+CMD ["sh", "-c", "pnpm prisma migrate deploy && pnpm start:prod"]
