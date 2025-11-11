@@ -130,5 +130,10 @@ export class AuthService {
 
     return user;
   }
+
+  async hasUsers(): Promise<boolean> {
+    const count = await (this.prisma as any).user.count();
+    return count > 0;
+  }
 }
 

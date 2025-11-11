@@ -63,5 +63,22 @@ export class AuthController {
   async updateProfile(@CurrentUser() user, @Body() dto: UpdateProfileDto) {
     return this.authService.updateProfile(user.id, dto);
   }
+
+  @Get('has-users')
+  @ApiOperation({ summary: 'Check if any users exist in the system' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns whether users exist',
+    schema: {
+      type: 'object',
+      properties: {
+        hasUsers: { type: 'boolean' },
+      },
+    },
+  })
+  async hasUsers() {
+    const hasUsers = await this.authService.hasUsers();
+    return { hasUsers };
+  }
 }
 

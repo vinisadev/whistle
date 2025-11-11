@@ -221,6 +221,11 @@ class ApiClient {
       method: 'POST',
     });
   }
+
+  // Setup API
+  async hasUsers(): Promise<{ hasUsers: boolean }> {
+    return this.request<{ hasUsers: boolean }>('/auth/has-users');
+  }
 }
 
 export const apiClient = new ApiClient(API_BASE_URL);

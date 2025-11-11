@@ -4,14 +4,35 @@ import { useState } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { apiClient } from '@/lib/api';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [checking, setChecking] = useState(true);
   const { login, isAuthenticated } = useAuth();
   const router = useRouter();
+
+  useEffect(() => {
+    // Check if users exist, redirect to setup if none
+    const checkUsers = async () => {
+      try {
+        const { hasUsers } = await apiClient.hasUsers();
+        if (!hasUsers) {
+          router.push('/setup');
+        } else {
+          setChecking(false);
+        }
+      } catch (err) {
+        // If check fails, allow login page to show
+        setChecking(false);
+      }
+    };
+
+    checkUsers();
+  }, [router]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -32,6 +53,14 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
+
+  if (checking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-black">
+        <div className="text-black dark:text-zinc-50">Loading...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-black px-4">
