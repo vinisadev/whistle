@@ -112,6 +112,89 @@ export class SettingsService {
       friendlyName: n.friendlyName,
     }));
   }
+
+  async getWebhookSettings() {
+    const setting = await (this.prisma as any).globalSetting.findUnique({
+      where: { id: 'global' },
+      select: {
+        webhookType: true,
+        webhookUrl: true,
+        webhookEnabled: true,
+      },
+    });
+    return (
+      setting || {
+        webhookType: null,
+        webhookUrl: null,
+        webhookEnabled: false,
+      }
+    );
+  }
+
+  async updateWebhookSettings(data: { webhookType?: string | null; webhookUrl?: string | null; webhookEnabled?: boolean }) {
+    // Basic normalization
+    const type = data.webhookType && ['slack', 'discord'].includes(data.webhookType.toLowerCase())
+      ? data.webhookType.toLowerCase()
+      : data.webhookType ?? null;
+    await (this.prisma as any).globalSetting.upsert({
+      where: { id: 'global' },
+      create: {
+        id: 'global',
+        webhookType: type,
+        webhookUrl: data.webhookUrl ?? null,
+        webhookEnabled: data.webhookEnabled ?? false,
+      },
+      update: {
+        webhookType: type ?? undefined,
+        webhookUrl: data.webhookUrl ?? undefined,
+        webhookEnabled: data.webhookEnabled ?? undefined,
+      },
+    });
+    return this.getWebhookSettings();
+  }
+
+  async sendWebhookTest() {
+    const settings = await this.getWebhookSettings();
+    if (!settings.webhookEnabled || !settings.webhookUrl || !settings.webhookType) {
+      throw new Error('Webhook is not fully configured or enabled');
+    }
+
+    const testPayload = {
+      title: 'Whistle Test Notification',
+      message: 'This is a test webhook from Whistle settings.',
+      timestamp: new Date().toISOString(),
+    };
+
+    const url: string = settings.webhookUrl;
+    const type = (settings.webhookType as string).toLowerCase();
+
+    // Build provider-specific payloads
+    let body: any;
+    if (type === 'slack') {
+      body = {
+        text: `:white_check_mark: ${testPayload.title}\n${testPayload.message}\n${testPayload.timestamp}`,
+      };
+    } else if (type === 'discord') {
+      body = {
+        content: `✅ ${testPayload.title}\n${testPayload.message}\n${testPayload.timestamp}`,
+      };
+    } else {
+      throw new Error('Unsupported webhook provider');
+    }
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Webhook test failed: ${res.status} ${text}`);
+    }
+
+    return { ok: true };
+  }
 }
 
 

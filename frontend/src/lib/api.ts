@@ -158,6 +158,23 @@ class ApiClient {
     });
   }
 
+  async getWebhookSettings(): Promise<{ webhookType: string | null; webhookUrl: string | null; webhookEnabled: boolean }> {
+    return this.request('/settings/webhook');
+  }
+
+  async updateWebhookSettings(data: { webhookType?: string | null; webhookUrl?: string | null; webhookEnabled?: boolean }): Promise<any> {
+    return this.request('/settings/webhook', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async sendWebhookTest(): Promise<{ ok: true }> {
+    return this.request('/settings/webhook/test', {
+      method: 'POST',
+    });
+  }
+
   // Services API
   async getServices(): Promise<any[]> {
     return this.request<any[]>('/services');

@@ -24,6 +24,10 @@ export default function SettingsPage() {
   const [threshold, setThreshold] = useState<number>(5);
   const [savingTwilio, setSavingTwilio] = useState(false);
   const [availableNumbers, setAvailableNumbers] = useState<Array<{ sid: string; phoneNumber: string; friendlyName?: string }>>([]);
+  const [webhookType, setWebhookType] = useState<string>('slack');
+  const [webhookUrl, setWebhookUrl] = useState<string>('');
+  const [webhookEnabled, setWebhookEnabled] = useState<boolean>(false);
+  const [savingWebhook, setSavingWebhook] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -33,16 +37,20 @@ export default function SettingsPage() {
     const load = async () => {
       try {
         setLoading(true);
-        const [allUsers, contacts, twilio] = await Promise.all([
+        const [allUsers, contacts, twilio, webhook] = await Promise.all([
           apiClient.listUsers(),
           apiClient.getIncidentContacts(),
           apiClient.getTwilioSettings(),
+          apiClient.getWebhookSettings(),
         ]);
         setUsers(allUsers);
         setSelectedIds(contacts.map((u: SimpleUser) => u.id));
         setTwilioAccountSid(twilio.twilioAccountSid || '');
         setTwilioFromNumber(twilio.twilioFromNumber || '');
         setThreshold(twilio.callThresholdMinutes ?? 5);
+        setWebhookType(webhook.webhookType || 'slack');
+        setWebhookUrl(webhook.webhookUrl || '');
+        setWebhookEnabled(!!webhook.webhookEnabled);
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load settings');
       } finally {
@@ -56,6 +64,24 @@ export default function SettingsPage() {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
+  };
+
+  const onSaveWebhook = async () => {
+    setSavingWebhook(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiClient.updateWebhookSettings({
+        webhookType,
+        webhookUrl,
+        webhookEnabled,
+      });
+      setSuccess('Webhook settings saved.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to save webhook settings');
+    } finally {
+      setSavingWebhook(false);
+    }
   };
 
   const onSave = async () => {
@@ -259,6 +285,78 @@ export default function SettingsPage() {
                 className="px-4 py-2 text-sm font-medium text-white bg-black dark:bg-zinc-50 dark:text-black rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors disabled:opacity-50"
               >
                 {savingTwilio ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-white dark:bg-zinc-900 p-6 shadow">
+            <h2 className="text-lg font-semibold text-black dark:text-zinc-50 mb-4">
+              Webhook
+            </h2>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">
+              Configure a webhook to notify Slack or Discord when an incident is triggered.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Provider</label>
+                <select
+                  value={webhookType}
+                  onChange={(e) => setWebhookType(e.target.value)}
+                  className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-black dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-zinc-500"
+                >
+                  <option value="slack">Slack</option>
+                  <option value="discord">Discord</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Enabled</label>
+                <div className="mt-2">
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={webhookEnabled}
+                      onChange={(e) => setWebhookEnabled(e.target.checked)}
+                      className="h-4 w-4"
+                    />
+                    <span className="text-sm text-zinc-700 dark:text-zinc-300">Enable webhook</span>
+                  </label>
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Webhook URL</label>
+                <input
+                  type="url"
+                  value={webhookUrl}
+                  onChange={(e) => setWebhookUrl(e.target.value)}
+                  className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-black dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-zinc-500"
+                  placeholder={webhookType === 'slack' ? 'https://hooks.slack.com/services/...' : 'https://discord.com/api/webhooks/...'}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end mt-4">
+              <button
+                onClick={onSaveWebhook}
+                disabled={savingWebhook}
+                className="px-4 py-2 text-sm font-medium text-white bg-black dark:bg-zinc-50 dark:text-black rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors disabled:opacity-50"
+              >
+                {savingWebhook ? 'Saving...' : 'Save'}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setError(null);
+                  setSuccess(null);
+                  try {
+                    const res = await apiClient.sendWebhookTest();
+                    if (res?.ok) setSuccess('Test webhook sent.');
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : 'Failed to send test webhook');
+                  }
+                }}
+                disabled={!webhookEnabled || !webhookUrl || !webhookType}
+                className="ml-2 px-4 py-2 text-sm font-medium text-white bg-black dark:bg-zinc-50 dark:text-black rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors disabled:opacity-50"
+              >
+                Send test
               </button>
             </div>
           </div>

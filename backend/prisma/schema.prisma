@@ -38,6 +38,9 @@ model GlobalSetting {
     twilioEncryptedAuthToken String?
     twilioFromNumber String?
     callThresholdMinutes Int @default(5)
+    webhookType String? // 'slack' | 'discord'
+    webhookUrl String?
+    webhookEnabled Boolean @default(false)
     createdAt DateTime @default(now()) @map("created_at")
     updatedAt DateTime @updatedAt @map("updated_at")
 

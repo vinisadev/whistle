@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Body, UseGuards, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { SettingsService } from './settings.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -57,6 +57,30 @@ export class SettingsController {
   async validateTwilio(@Body() body: { twilioAccountSid: string; twilioAuthToken: string }) {
     const numbers = await this.settingsService.validateTwilioCredentials(body.twilioAccountSid, body.twilioAuthToken);
     return { valid: true, numbers };
+  }
+
+  @Get('webhook')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get webhook settings' })
+  async getWebhook() {
+    return this.settingsService.getWebhookSettings();
+  }
+
+  @Patch('webhook')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update webhook settings' })
+  async updateWebhook(@Body() body: { webhookType?: string | null; webhookUrl?: string | null; webhookEnabled?: boolean }) {
+    return this.settingsService.updateWebhookSettings(body);
+  }
+
+  @Post('webhook/test')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Send a test webhook using current settings' })
+  async testWebhook() {
+    return this.settingsService.sendWebhookTest();
   }
 }
 
