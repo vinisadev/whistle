@@ -45,6 +45,7 @@ export class AuthService {
         id: true,
         name: true,
         email: true,
+        mobile: true,
       },
     });
 
@@ -81,6 +82,14 @@ export class AuthService {
     // Find user
     const user = await this.prisma.user.findUnique({
       where: { email },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        password: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
 
     if (!user) {

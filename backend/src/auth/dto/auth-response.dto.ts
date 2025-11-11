@@ -1,14 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { UserResponseDto } from './user-response.dto';
 
 export class AuthResponseDto {
   @ApiProperty()
   access_token: string;
 
-  @ApiProperty()
-  user: {
-    id: string;
-    name: string;
-    email: string;
-  };
+  @ApiProperty({ type: UserResponseDto })
+  user: UserResponseDto;
 }
 
